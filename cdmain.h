@@ -1237,14 +1237,25 @@ void AllocString(int addr, const std::string& str)
 	strcpy((char*)(base + 0xC), str.c_str());
 }
 
-//void FreeString(int addr)
-//{
-//	char** stringPtrPtr = (char**)(addr);
-//	if (*stringPtrPtr)
-//	{
-//		delete[] * stringPtrPtr;
-//		*stringPtrPtr = nullptr;
-//	}
-//}
+float GetDBSValue(const char* var)
+{
+	float result;
+
+	__asm
+	{
+		pushad
+
+		mov edx, var
+		mov eax, ds: [0x7E30FC]
+		mov edi, 0x666CA0
+		call edi
+
+		fstp dword ptr [result]
+
+		popad
+	}
+
+	return result;
+}
 
 #define LOOP_PLAYERS for (int player = 1; player <= GetPlayersCount(); player++)
