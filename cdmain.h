@@ -207,6 +207,46 @@ struct Matrix4x4
 	float data[4][4];
 };
 
+struct Vec3
+{
+	float x;
+	float y;
+	float z;
+};
+
+
+struct Vec2
+{
+	float x;
+	float y;
+};
+
+Vec3 MatrixToAxisAngle(const Matrix4x4& mat)
+{
+	Vec3 axisAngle;
+
+	float trace = mat.data[0][0] + mat.data[1][1] + mat.data[2][2];
+	float cosAngle = (trace - 1.0f) * 0.5f;
+	float angle = acosf(cosAngle);
+
+	float sinAngle = sinf(angle);
+
+	float x = (mat.data[2][1] - mat.data[1][2]) / (2.0f * sinAngle);
+	float y = (mat.data[0][2] - mat.data[2][0]) / (2.0f * sinAngle);
+	float z = (mat.data[1][0] - mat.data[0][1]) / (2.0f * sinAngle);
+
+	float length = sqrtf(x * x + y * y + z * z);
+	x /= length;
+	y /= length;
+	z /= length;
+
+	axisAngle.x = x * angle;
+	axisAngle.y = y * angle;
+	axisAngle.z = z * angle;
+
+	return axisAngle;
+}
+
 float degreesToRadians(float degrees)
 {
 	return degrees * M_PI / 180.0;
