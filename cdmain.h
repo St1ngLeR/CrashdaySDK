@@ -31,6 +31,7 @@ enum class CDPlayer
 	PosY = 0xB18,
 	PosZ = 0xB1C,
 	PhysicsHandler = 0xB74,
+	PhysicsPtr = 0xCC0,
 	Mass = 0x944,
 	GravMultiplier = 0x948,
 	Physics = 0x95B,
@@ -88,6 +89,14 @@ enum class CDPlayer
 	SpringLoadRR = 0x6E64,
 };
 
+enum class CDCarPhysics
+{
+	PosX = 0x4,
+	PosY = 0x8,
+	PosZ = 0xC,
+	RotMatrix = 0x10
+};
+
 enum class CDAftbur
 {
 	HeatRiseSpeed = 0x3E8,
@@ -110,7 +119,8 @@ enum class CDWheel
 	Health = 0x4B50,
 	SurfaceType = 0x4B2C,
 	LatForce = 0x4860,
-	TractionAt90 = 0x4864
+	TractionAt90 = 0x4864,
+	IsLost = 0x4884
 };
 
 enum class CDCarEngine
@@ -192,9 +202,9 @@ enum class CDFreeTrackCamCtrl
 	PosY = 0x24,
 	PosZ = 0x28,
 	Yaw = 0x2C,
-	Pitch = 0x30,
-	Roll = 0x38,
-	FOV = 0x34
+	Roll = 0x30,
+	MoveSpeed = 0x34,
+	Pitch = 0x38
 };
 
 struct Quaternion
@@ -738,6 +748,30 @@ template <typename T> void SetAftburParam(CDAftbur param, T value, int id)
 	}
 }
 
+DWORD CarPhysics(DWORD player)
+{
+	if (Player(player) != NULL)
+	{
+		return injector::ReadMemory<DWORD>(Player(player) + (int)CDPlayer::PhysicsPtr);
+	}
+}
+
+template <typename T> T GetCarPhysicsParam(CDCarPhysics param, int id)
+{
+	if (CarPhysics(id) != NULL)
+	{
+		return injector::ReadMemory<T>(CarPhysics(id) + (int)param);
+	}
+}
+
+template <typename T> void SetCarPhysicsParam(CDCarPhysics param, T value, int id)
+{
+	if (CarPhysics(id) != NULL)
+	{
+		injector::WriteMemory<T>(CarPhysics(id) + (int)param, value, false);
+	}
+}
+
 DWORD Minigun(DWORD player)
 {
 	if (Player(player) != NULL)
@@ -936,6 +970,22 @@ void SetEventTarget(int target)
 	}
 }
 
+float GetEventTimer()
+{
+	if (CDRaceInfo() != NULL)
+	{
+		return injector::ReadMemory<float>(CDRaceInfo() + 0x68);
+	}
+}
+
+void SetEventTimer(float timer)
+{
+	if (CDRaceInfo() != NULL)
+	{
+		injector::WriteMemory(CDRaceInfo() + 0x68, timer, false);
+	}
+}
+
 DWORD GetRaceCameraHandler()
 {
 	if (CDRace() != NULL)
@@ -1055,21 +1105,11 @@ bool PressRMB()
 
 bool KeyHold(int key)
 {
-	int result;
 	uintptr_t p_CDControl2 = *reinterpret_cast<uintptr_t*>(p_CDControl);
-	if (p_CDControl2 != NULL)
-	{
-		result = *reinterpret_cast<BYTE*>(p_CDControl2 + key + 0x1A78);
-	}
-
-	if (result != 0)
-	{
-		return true;
-	}
-	else
-	{
+	if (p_CDControl2 == NULL)
 		return false;
-	}
+
+	return *reinterpret_cast<BYTE*>(p_CDControl2 + key + 0x1A78) != 0;
 }
 
 bool KeyPress(int key)
@@ -1293,12 +1333,109 @@ float GetDBSValue(const char* var)
 		mov edi, 0x666CA0
 		call edi
 
-		fstp dword ptr [result]
+		fstp dword ptr[result]
 
 		popad
 	}
 
 	return result;
+}
+
+void ReferenceSound(const char* sound)
+{
+	unsigned int stringObject[4] = {};
+
+	__asm
+	{
+		push ebx
+
+		lea eax, stringObject
+		mov edx, sound
+		mov ebx, -1
+		mov ecx, 0x69586C
+		call ecx
+
+		mov edx, eax
+		mov eax, dword ptr ds : [0x7DF0AC]
+		mov ecx, 0x6560D0
+		call ecx
+
+		lea eax, stringObject
+		xor edx, edx
+		mov ebx, -1
+		mov ecx, 0x6959C9
+		call ecx
+
+		pop ebx
+	}
+}
+
+void CDPlaySound(const char* sound, int slot, bool loop, int sound_type)
+{
+	__asm
+	{
+		pushad
+
+		push sound_type
+		mov ecx, -1
+		mov ebx, sound
+		push loop
+		mov eax, ds: [0x7DF0AC]
+		mov edx, slot
+		mov esi, 0x657BC0
+		call esi
+
+		popad
+	}
+}
+
+void LoseCarWheel(int player, int wheel)
+{
+	if (!CDRace())
+	{
+		return;
+	}
+
+	if (GetPlayerParam<bool>(CDPlayer::PhysicsHandler, player) == 1)
+	{
+		return;
+	}
+
+	if (GetWheelParam<bool>(CDWheel::IsLost, player, wheel) == 1)
+	{
+		return;
+	}
+
+	int player_ptr = Player(player);
+
+	__asm
+	{
+		pushad
+
+		mov edx, wheel
+		mov eax, player_ptr
+		mov ecx, 0x442DC0
+		call ecx
+
+		popad
+	}
+}
+
+void ShakeCamera(float strength, float strength2)
+{
+	__asm
+	{
+		pushad
+
+		mov eax, ds: [0x7CF700]
+		push strength
+		add eax, 0x354B3C
+		push strength2
+		mov ecx, 0x5E00B0
+		call ecx
+
+		popad
+	}
 }
 
 #define LOOP_PLAYERS for (int player = 1; player <= GetPlayersCount(); player++)
