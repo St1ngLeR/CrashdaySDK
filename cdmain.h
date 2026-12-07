@@ -351,6 +351,13 @@ void WriteMemoryMatrix4x4(uintptr_t addr, Matrix4x4 mat, bool vp = false)
 	injector::WriteMemory(addr + 0x2C, mat.data[2][3], vp);
 }
 
+
+void WriteBytes(DWORD address, const BYTE* bytes, size_t count)
+{
+	injector::WriteMemoryRaw(address, (void*)bytes, count, true);
+}
+
+
 void __declspec(naked) RepairPlayerCar()
 {
 	__asm
