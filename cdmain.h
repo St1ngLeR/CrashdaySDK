@@ -427,7 +427,7 @@ std::string GetString(void* addr)
 	if (addr == nullptr)
 		return "";
 
-	// Вместо reinterpret_cast<uintptr_t>(addr) читаем значение указателя как uintptr_t из локальной переменной
+	// пїЅпїЅпїЅпїЅпїЅпїЅ reinterpret_cast<uintptr_t>(addr) пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ uintptr_t пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	uintptr_t base = injector::ReadMemory<uintptr_t>(&addr);
 
 	const uint32_t MAX_STRING_LENGTH = 1024 * 1024;
@@ -457,7 +457,7 @@ std::string GetString(void* addr)
 	if (!IsReadableRange(reinterpret_cast<void*>(lenAddr), sizeof(uint32_t)))
 		return "";
 
-	uint32_t length = injector::ReadMemory<uint32_t>(lenAddr); // прямое разыменование
+	uint32_t length = injector::ReadMemory<uint32_t>(lenAddr); // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	if (length == 0 || length > MAX_STRING_LENGTH)
 		return "";
 
@@ -526,7 +526,7 @@ std::string FormatStr(const std::string& text, Args... args)
 {
 	int size = std::snprintf(nullptr, 0, text.c_str(), args...);
 	if (size < 0) {
-		return text; // Ошибка форматирования
+		return text; // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	}
 
 	std::vector<char> buffer(size + 1);
@@ -885,7 +885,7 @@ bool isGamePaused()
 			return injector::ReadMemory<BYTE>(handler + 0x734);
 		}
 	}
-	return false; // значение по умолчанию (игра не на паузе)
+	return false; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ)
 }
 
 int GetCurOverlayMenu()
@@ -1286,46 +1286,47 @@ bool GetBoolEventParam(const std::unordered_map<std::string, std::string>& param
 	return defaultValue;
 }
 
-void CDWriteString(int addr, std::string str)
-{
-	if (addr)
-	{
-		injector::WriteMemory<int>(addr + 0x8, str.length(), true);
-		injector::WriteMemory<int>(injector::ReadMemory<DWORD>(addr) + 0x4, str.length(), true);
-		injector::WriteMemory<int>(injector::ReadMemory<DWORD>(addr) + 0x8, str.length(), true);
-		WriteString<uint32_t>(injector::ReadMemory<DWORD>(addr) + 0xC, str.c_str(), true);
-	}
-}
-
 void AllocString(int addr, const std::string& str)
 {
 	if (!addr)
 		return;
 
-	DWORD base = injector::ReadMemory<DWORD>(addr);
+	int nativeString[4] = {};
+	const char* source = str.c_str();
 
-	if (!base)
-		return;
-
-	int oldCapacity = injector::ReadMemory<int>(base + 0x8);
-
-	int newLen = (int)str.length();
-
-	if (newLen > oldCapacity)
+	__asm
 	{
-		DWORD newMem = (DWORD)new char[newLen + 0x10];
-		memcpy((void*)newMem, (void*)base, 0xC);
-		injector::WriteMemory<DWORD>(addr, newMem, true);
-		base = newMem;
-		injector::WriteMemory<int>(base + 0x8, newLen, true);
+		lea eax, nativeString
+		mov edx, source
+		mov ebx, -1
+		mov ecx, 0x69586C
+		call ecx
 	}
 
-	injector::WriteMemory<int>(addr + 0x8, newLen, true);
-	injector::WriteMemory<int>(base + 0x4, newLen, true);
-	injector::WriteMemory<int>(base + 0x8, newLen, true);
+	if (nativeString[0])
+	{
+		__asm
+		{
+			mov eax, addr
+			lea edx, nativeString
+			mov ecx, 0x695F1D
+			call ecx
+		}
+	}
 
-	strcpy((char*)(base + 0xC), str.c_str());
+	__asm
+	{
+		lea eax, nativeString
+		mov ecx, 0x6959C9
+		call ecx
+	}
 }
+
+void CDWriteString(int addr, std::string str)
+{
+	AllocString(addr, str);
+}
+
 
 float GetDBSValue(const char* var)
 {
